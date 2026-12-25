@@ -64,9 +64,12 @@ function readManifest(): string[] {
   } catch (error) {
     die(`cannot read ${manifestPath}: ${(error as Error).message}`);
   }
+  // Tolerate a UTF-8 BOM, which some editors prepend when saving JSON;
+  // JSON.parse itself rejects it, but it carries no meaning here.
+  const text = raw!.charCodeAt(0) === 0xfeff ? raw!.slice(1) : raw!;
   let data: unknown;
   try {
-    data = JSON.parse(raw!);
+    data = JSON.parse(text);
   } catch (error) {
     die(`BOUNTY.json is not valid JSON: ${(error as Error).message}`);
   }
@@ -82,8 +85,12 @@ function readManifest(): string[] {
     die('"bounties" must be a non-empty array');
   }
   const urls = list.map((entry, i) => checkUrl(entry, i));
-  if (new Set(urls).size !== urls.length) {
-    die("the same activity is named more than once");
+  const seen = new Set<string>();
+  for (const url of urls) {
+    if (seen.has(url)) {
+      die(`the same activity is named more than once: ${url}`);
+    }
+    seen.add(url);
   }
   return urls;
 }
